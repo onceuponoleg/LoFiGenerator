@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoFi Forge v2</title>
+  <link rel="icon" href="/favicon.ico?v=1" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=1" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem("lofi_theme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.dataset.theme = saved;
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- ==================== ГЛОБАЛЬНАЯ ШАПКА ==================== -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="globalLiveDot"></span>
+        <h1>LoFi Forge <small>v2</small></h1>
+      </div>
+
+      <nav class="mode-tabs" aria-label="Режим работы">
+        <button type="button" class="mode-tab active" data-main-mode="dj">🎧 Режим DJ</button>
+        <button type="button" class="mode-tab" data-main-mode="studio">🎛 Студия</button>
+      </nav>
+
+      <div class="top-utility">
+        <button type="button" id="btnThemeToggle" class="btn ghost icon-pill" title="Переключить тему">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">Светлая</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== РЕЖИМ DJ (ПОТОК) ==================== -->
+    <section id="djView" class="view-stack">
+      <section class="card dj-stage-card">
+        <!-- Задел под анимированную сцену Этапа 3 -->
+        <div class="dj-canvas-wrap">
+          <canvas id="djVisualCanvas"></canvas>
+
+          <div class="dj-stage-overlay">
+            <div class="dj-stage-top">
+              <span id="djBadge" class="status-pill">Ожидание запуска</span>
+              <span id="djQueueBadge" class="queue-pill">Буфер: пуст</span>
+            </div>
+
+            <div class="dj-stage-bottom">
+              <div class="dj-title-group">
+                <h2 id="djTrackTitle">Lo-Fi Radio Stream</h2>
+                <div id="djTrackMeta" class="dj-meta">Выберите настроение ниже и нажмите «Запустить поток»</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Полноценный плеер в едином стиле со Студией -->
+        <div class="player-controls-row">
+          <div class="transport-group">
+            <button type="button" id="btnDjPlay" class="btn primary">▶ Запустить поток</button>
+            <button type="button" id="btnDjNext" class="btn secondary" disabled title="Плавное сведение со следующим треком">
+              ⏭ +1 трек
+            </button>
+          </div>
+
+          <div class="timeline-group">
+            <span id="djTimeCur" class="time-txt">0:00</span>
+            <input type="range" id="djSeekBar" class="seek-bar" min="0" max="1000" value="0" disabled />
+            <span id="djTimeTotal" class="time-txt">0:00</span>
+          </div>
+
+          <div class="volume-group">
+            <button type="button" id="btnDjMute" class="btn ghost icon-only" title="Выключить/включить звук">🔊</button>
+            <input type="range" id="djVolume" class="vol-slider" min="0" max="1" step="0.02" value="0.90" />
+            <span id="valDjVolume" class="vol-txt">90%</span>
+          </div>
+        </div>
+
+        <div class="dj-footer-actions">
+          <div class="dj-footer-btns">
+            <button type="button" id="btnDjSave" class="btn ghost" disabled>❤️ Сохранить трек</button>
+            <button type="button" id="btnDjToStudio" class="btn ghost" disabled>🎛 Открыть в Студии</button>
+            <button type="button" id="btnDjSysVoice" class="btn ghost" title="Винтажные голосовые уведомления о статусе">
+              📻 Радио-голос: Вкл
+            </button>
+          </div>
+          <span id="djSaveNotice" class="save-notice"></span>
+        </div>
+      </section>
+
+      <!-- Настройки потока DJ (в том же стиле .controls-grid) -->
+      <section class="card dj-controls-section">
+        <div class="controls-grid flat">
+          <div class="ctrl">
+            <label for="djMood">Настроение потока</label>
+            <select id="djMood">
+              <option value="drift">Auto Drift (Плавная смена)</option>
+              <option value="rainy" selected>Rainy Melancholy (Дождь)</option>
+              <option value="coffee">Coffee Shop Lo-Fi (Кофейня)</option>
+              <option value="night">Late Night (Ночной город)</option>
+              <option value="tokyo">Tokyo Midnight (Неон / Поезд)</option>
+              <option value="warm">Warm Sunset (Закат)</option>
+              <option value="autumn">Autumn Study (Осень / Камин)</option>
+              <option value="forest">Morning Forest (Утренний лес)</option>
+              <option value="dreamy">Dreamy Lydian (Облака / Сны)</option>
+              <option value="summer">Summer Chill (Лето / Море)</option>
+              <option value="cyber">Neon Noir (Кибер / Нуар)</option>
+              <option value="dawn">Quiet Dawn (Тихий рассвет)</option>
+              <option value="vintage">Dusty Vinyl (Винил / Соул)</option>
+            </select>
+          </div>
+
+          <div class="ctrl">
+            <label for="djEnergy">Плотность / Энергия</label>
+            <select id="djEnergy">
+              <option value="chill">Chill (Спокойный фон)</option>
+              <option value="balanced" selected>Balanced (Классика Lofi Girl)</option>
+              <option value="groove">Groove (Кач и мелодия)</option>
+            </select>
+          </div>
+
+          <div class="ctrl">
+            <label for="djVox">Голосовые фразы</label>
+            <select id="djVox">
+              <option value="auto" selected>Авто (по настроению)</option>
+              <option value="en">Английский</option>
+              <option value="ja">Японский</option>
+              <option value="fr">Французский</option>
+              <option value="none">Выключено</option>
+            </select>
+          </div>
+
+          <div class="ctrl">
+            <label for="djTape">Теплота плёнки: <strong id="djTapeVal">42%</strong></label>
+            <input type="range" id="djTape" min="0" max="1" step="0.02" value="0.42" />
+          </div>
+        </div>
+
+        <div class="section-divider-bar">
+          <span class="hint">Смена параметров автоматически применится со следующего трека в буфере.</span>
+          <button type="button" id="btnDjSwitchNow" class="btn secondary" disabled>
+            ⚡ Применить настройки
+          </button>
+        </div>
+      </section>
+
+      <!-- Структурированный лог текущего трека DJ и история эфира -->
+      <details class="card tech-log" id="djLogDetails">
+        <summary>
+          <span>📋 Состав трека и история эфира</span>
+          <span class="summary-meta" id="djLogSummary">Запустите поток для просмотра деталей</span>
+        </summary>
+        <div class="tech-log-content">
+          <div id="djLogBody" class="tech-log-grid">
+            <div class="log-empty">Нет активного трека.</div>
+          </div>
+          <div class="history-wrap" id="djHistoryWrap" hidden>
+            <div class="history-title">Недавние треки эфира</div>
+            <div id="djHistoryList" class="history-list"></div>
+          </div>
+          <div class="history-wrap" id="sysVoiceTestWrap" hidden>
+            <div class="history-title">Голосовые уведомления системы (для коробочки)</div>
+            <div id="sysVoiceList" class="dj-footer-btns"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================== РЕЖИМ СТУДИИ (КОМПОЗИТОР) ==================== -->
+    <section id="studioView" class="view-stack studio-mode-auto" hidden>
+      <!-- Контекстная панель Студии (больше не мешает в режиме DJ) -->
+      <div class="card studio-bar">
+        <div class="studio-subtabs" id="studioSubtabs">
+          <button type="button" class="sub-tab active" data-studio-mode="auto">⚡ Автомат</button>
+          <button type="button" class="sub-tab" data-studio-mode="manual">📈 Ручной (Кривые)</button>
+        </div>
+
+        <div class="studio-bar-actions">
+          <select id="presetSelect" title="Пресет драматургии">
+            <option value="arc">Пресет: Арка истории</option>
+            <option value="wave">Пресет: Мягкая волна</option>
+            <option value="voice">Пресет: Фон под голос</option>
+            <option value="chill">Пресет: Ровный чилл</option>
+          </select>
+          <button type="button" id="btnRandomMap" class="btn secondary manual-only">🎲 Случайная карта</button>
+          <button type="button" id="btnExportJson" class="btn ghost manual-only">Экспорт JSON</button>
+          <label class="btn ghost file-btn manual-only">
+            Импорт JSON
+            <input type="file" id="importJsonInput" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <!-- Режиссёрская карта (только в Ручном режиме) -->
+      <section class="card editor-card manual-only">
+        <div class="toolbar">
+          <div class="layer-tabs" id="layerTabs">
+            <button type="button" class="tab active" data-layer="drums"><span class="sw sw-drums"></span>Бит</button>
+            <button type="button" class="tab" data-layer="harmony"><span class="sw sw-harmony"></span>Гармония</button>
+            <button type="button" class="tab" data-layer="melody"><span class="sw sw-melody"></span>Мелодия</button>
+            <button type="button" class="tab" data-layer="depth"><span class="sw sw-depth"></span>Глубина</button>
+          </div>
+          <div class="tool-modes" id="toolModes">
+            <button type="button" class="mode active" data-tool="curve"><span class="sw sw-curve"></span>Кривая</button>
+            <button type="button" class="mode" data-tool="peak"><span class="sw sw-peak"></span>+ Пик</button>
+            <button type="button" class="mode" data-tool="breath"><span class="sw sw-breath"></span>+ Выдох</button>
+            <button type="button" class="mode" data-tool="shift"><span class="sw sw-shift"></span>+ Смена</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="mapCanvas"></canvas>
+        </div>
+
+        <div class="sections-bar" id="sectionsBar">
+          <span class="hint">Клик — добавить точку • Перетаскивание — изменить • Правый клик — удалить • Клик по шкале времени — перемотка</span>
+        </div>
+      </section>
+
+      <!-- Шаг 1: Параметры генерации -->
+      <section class="card controls-grid">
+        <div class="ctrl">
+          <label>Длина: <strong id="valDuration">3:00</strong></label>
+          <input type="range" id="duration" min="120" max="600" step="15" value="180" />
+        </div>
+        <div class="ctrl">
+          <label for="bpm">Темп (чилл-режим)</label>
+          <select id="bpm">
+            <option value="64">64 BPM — Сонный / Deep Sleep</option>
+            <option value="70">70 BPM — Ночной / Late Night</option>
+            <option value="74" selected>74 BPM — Классический Lo-Fi</option>
+            <option value="78">78 BPM — Тёплый грув / Study</option>
+            <option value="82">82 BPM — Мягкий Boom-Bap</option>
+            <option value="86">86 BPM — Джаз / Босса-нова</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="mood">Настроение</label>
+          <select id="mood">
+            <option value="rainy">Rainy Melancholy (Дождь)</option>
+            <option value="warm">Warm Sunset (Закат)</option>
+            <option value="night">Late Night (Ночной город)</option>
+            <option value="dreamy">Dreamy Lydian (Облака / Сны)</option>
+            <option value="coffee">Coffee Shop Jazz (Кофейня)</option>
+            <option value="forest">Morning Forest (Утренний лес)</option>
+            <option value="tokyo">Tokyo Midnight (Неон / Поезд)</option>
+            <option value="summer">Summer Bossa (Лето / Море)</option>
+            <option value="autumn">Autumn Study (Осень / Камин)</option>
+            <option value="cyber">Neon Noir (Кибер / Нуар)</option>
+            <option value="dawn">Quiet Dawn (Тихий рассвет)</option>
+            <option value="vintage">Dusty Boom-Bap (Винил / Соул)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="harmonyInstrument">Инструмент гармонии</label>
+          <select id="harmonyInstrument">
+            <option value="auto" selected>Авто (все паки)</option>
+            <option value="synth">Встроенный тёплый синт</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="ambience">Сцены атмосферы</label>
+          <select id="ambience">
+            <option value="auto" selected>Авто (по настроению)</option>
+            <option value="rain">Дождь (rain)</option>
+            <option value="cafe">Кофейня (cafe)</option>
+            <option value="forest">Лес / Птицы (forest)</option>
+            <option value="city">Ночной город / Поезд (city)</option>
+            <option value="sea">Море / Лето (sea)</option>
+            <option value="fire">Камин / Костёр (fire)</option>
+            <option value="wind">Ветер / Туман (wind)</option>
+            <option value="none">Без сцен (только треск)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="voxMode">Голосовые фразы (Lo-Fi Vox)</label>
+          <select id="voxMode">
+            <option value="auto" selected>Авто (по настроению)</option>
+            <option value="en">Английский (ночь / кино)</option>
+            <option value="ja">Японский (Токио / ночь)</option>
+            <option value="fr">Французский (кофейня / уют)</option>
+            <option value="none">Выключено</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Плёнка (Wow/Sat): <strong id="valTape">40%</strong></label>
+          <input type="range" id="tapeAge" min="0" max="1" step="0.05" value="0.40" />
+        </div>
+        <div class="ctrl">
+          <label>Свинг / Грув: <strong id="valSwing">55%</strong></label>
+          <input type="range" id="swing" min="0" max="1" step="0.05" value="0.55" />
+        </div>
+        <div class="ctrl seed-ctrl">
+          <label for="seed">Seed (уникальность)</label>
+          <div class="seed-row">
+            <input type="number" id="seed" value="42" min="0" max="999999" />
+            <button type="button" id="btnReroll" class="btn ghost" title="Новый Seed">🎲</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Шаг 2: Запуск рендера -->
+      <section class="card action-bar">
+        <label class="toggle">
+          <input type="checkbox" id="voiceoverMode" />
+          <span>Режим «Под голос» <small>(-20 LUFS + вырез середины)</small></span>
+        </label>
+
+        <div class="buttons">
+          <button type="button" id="btnRerollGen" class="btn secondary">🎲 Новый вариант (Seed)</button>
+          <button type="button" id="btnGenerate" class="btn primary">▶ Сгенерировать трек</button>
+        </div>
+      </section>
+
+      <!-- Шаг 3–5 (появляется после рендера): Плеер + Лог -> Микшер -> Скачивание -->
+      <section class="post-render-stack" id="playerBar" hidden>
+        <!-- 3. Плеер с общей громкостью -->
+        <div class="card studio-player-card">
+          <div class="player-controls-row">
+            <div class="transport-group">
+              <button type="button" id="btnPlayPause" class="btn primary play-btn">▶</button>
+            </div>
+
+            <div class="timeline-group">
+              <span id="timeCurrent" class="time-txt">0:00</span>
+              <input type="range" id="seekBar" class="seek-bar" min="0" max="1000" value="0" />
+              <span id="timeTotal" class="time-txt">0:00</span>
+            </div>
+
+            <div class="volume-group">
+              <button type="button" id="btnStudioMute" class="btn ghost icon-only" title="Выключить/включить звук">🔊</button>
+              <input type="range" id="studioVolume" class="vol-slider" min="0" max="1" step="0.02" value="0.90" />
+              <span id="valStudioVolume" class="vol-txt">90%</span>
+            </div>
+          </div>
+
+          <details class="tech-log nested" id="studioLogDetails">
+            <summary>
+              <span id="renderInfo" class="meta-strong">Трек готов</span>
+              <span class="summary-meta">Детали рендера ▾</span>
+            </summary>
+            <div class="tech-log-content">
+              <div id="studioLogBody" class="tech-log-grid"></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- 4. Микшер дорожек (ПОСЛЕ рендера и плеера) -->
+        <div class="card mixer-card">
+          <div class="mixer-head">
+            <div>
+              <strong>Микшер дорожек</strong>
+              <small>Работает в реальном времени и применяется при экспорте ниже</small>
+            </div>
+            <button type="button" id="btnResetMix" class="btn ghost">Сброс баланса</button>
+          </div>
+
+          <div class="mixer-grid">
+            <div class="mix-ch" data-stem="drums">
+              <div class="mix-top">
+                <label><span class="sw sw-drums"></span>Ударные</label>
+                <span class="mix-val" id="valMixDrums">85%</span>
+                <button type="button" class="mute-btn" data-mute="drums" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixDrums" min="0" max="1.5" step="0.05" value="0.85" />
+            </div>
+            <div class="mix-ch" data-stem="bass">
+              <div class="mix-top">
+                <label><span class="sw sw-bass"></span>Бас</label>
+                <span class="mix-val" id="valMixBass">105%</span>
+                <button type="button" class="mute-btn" data-mute="bass" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixBass" min="0" max="1.5" step="0.05" value="1.05" />
+            </div>
+            <div class="mix-ch" data-stem="harmony">
+              <div class="mix-top">
+                <label><span class="sw sw-harmony"></span>Гармония</label>
+                <span class="mix-val" id="valMixHarmony">100%</span>
+                <button type="button" class="mute-btn" data-mute="harmony" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixHarmony" min="0" max="1.5" step="0.05" value="1.0" />
+            </div>
+            <div class="mix-ch" data-stem="lead">
+              <div class="mix-top">
+                <label><span class="sw sw-melody"></span>Мелодия</label>
+                <span class="mix-val" id="valMixLead">90%</span>
+                <button type="button" class="mute-btn" data-mute="lead" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixLead" min="0" max="1.5" step="0.05" value="0.90" />
+            </div>
+            <div class="mix-ch" data-stem="ambience">
+              <div class="mix-top">
+                <label><span class="sw sw-depth"></span>Фоли / Детали</label>
+                <span class="mix-val" id="valMixAmbience">65%</span>
+                <button type="button" class="mute-btn" data-mute="ambience" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixAmbience" min="0" max="1.5" step="0.05" value="0.65" />
+            </div>
+            <div class="mix-ch" data-stem="texture">
+              <div class="mix-top">
+                <label><span class="sw sw-texture"></span>Винил / Треск</label>
+                <span class="mix-val" id="valMixTexture">55%</span>
+                <button type="button" class="mute-btn" data-mute="texture" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixTexture" min="0" max="1.5" step="0.05" value="0.55" />
+            </div>
+            <div class="mix-ch" data-stem="vox">
+              <div class="mix-top">
+                <label><span class="sw sw-vox"></span>Голос / Фразы</label>
+                <span class="mix-val" id="valMixVox">70%</span>
+                <button type="button" class="mute-btn" data-mute="vox" title="Выключить дорожку">M</button>
+              </div>
+              <input type="range" id="mixVox" min="0" max="1.5" step="0.05" value="0.70" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Скачивание (строго ПОСЛЕ микшера) -->
+        <div class="card export-bar">
+          <div class="export-info">
+            <strong>Экспорт сведённого трека</strong>
+            <span class="hint">Финальный файл соберётся с текущими уровнями и Mute из микшера выше.</span>
+          </div>
+          <div class="dl-group">
+            <a id="dlWav" class="btn primary" download>⬇ Скачать WAV</a>
+            <a id="dlMp3" class="btn secondary" download>⬇ Скачать MP3</a>
+          </div>
+        </div>
+      </section>
+    </section>
+  </div>
+  <script src="app.js"></script>
+  <script src="visuals.js"></script>
+  <script src="dj.js"></script>
+</body>
+</html>
