@@ -57,6 +57,9 @@
     if (sub === "manual") {
       requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
     }
+    if (sub === "auto" && window.studioFxRack) {
+      window.studioFxRack.clearAll();
+    }
   }
 
   document.querySelectorAll(".mode-tab").forEach((btn) => {
@@ -78,6 +81,9 @@
       this.crossfading = false;
       this.volume = 0.9;
       this.muted = false;
+      this.fxRack = window.LoFiFXRack
+        ? new window.LoFiFXRack({ scope: "dj", autoDJ: true })
+        : null;
     }
 
     _createDeck() {
@@ -105,12 +111,19 @@
         // Экспортируем анализатор для будущих анимированных сцен Этапа 3
         window.djAnalyser = this.analyser;
 
+        let deckTarget = this.masterGain;
+        if (this.fxRack) {
+          const { input, output } = this.fxRack.attachAudio(this.ctx);
+          output.connect(this.masterGain);
+          deckTarget = input;
+        }
+
         for (const d of this.decks) {
           d.source = this.ctx.createMediaElementSource(d.audio);
           d.gain = this.ctx.createGain();
           d.gain.gain.value = 0.0;
           d.source.connect(d.gain);
-          d.gain.connect(this.masterGain);
+          d.gain.connect(deckTarget);
         }
       }
       if (this.ctx.state === "suspended") {
@@ -224,7 +237,11 @@
 
   const djDeck = new DualDeckPlayer();
 
-  // ==================== ЗАДЕЛ ПОД CANVAS ЭТАПА 3 (ЖИВАЯ ЗАГЛУШКА) ====================
+  if (djDeck.fxRack) {
+    djDeck.fxRack.mountUI(document.getElementById("djFxRack"));
+  }
+
+  // ==================== CANVAS ====================
   const djCanvas = document.getElementById("djVisualCanvas");
   const djCtx = djCanvas ? djCanvas.getContext("2d") : null;
   let djReelAngle = 0;
@@ -299,6 +316,7 @@
     return {
       mood: document.getElementById("djMood").value,
       energy: document.getElementById("djEnergy").value,
+      sound_pack: document.getElementById("djSoundPack")?.value || "organic",
       vox_mode: document.getElementById("djVox").value,
       tape_age: parseFloat(elTape.value),
       duration_min_sec: 105,
@@ -377,6 +395,10 @@
       elSwitchNow.disabled = false;
       elSeek.disabled = false;
       renderDJLog(cur, data.history);
+      if (djDeck.fxRack) {
+        if (s.bpm) djDeck.fxRack.setBpm(s.bpm);
+        djDeck.fxRack.planAutoTrack(cur, { crossfadeSec: djState.crossfadeSec });
+      }
     }
 
     if (djDeck.isPlaying) {
@@ -552,7 +574,7 @@
     syncDjVolUI();
   });
 
-  ["djMood", "djEnergy", "djVox"].forEach((id) => {
+  ["djMood", "djEnergy", "djVox", "djSoundPack"].forEach((id) => {
     document.getElementById(id).addEventListener("change", () => pushSettings(false));
   });
   elTape.addEventListener("input", () => {
@@ -578,7 +600,10 @@
 
   // Обновление ползунка времени + авто-кроссфейд за 6.5с до конца
   setInterval(() => {
-    if (!djDeck.isPlaying) return;
+    if (!djDeck.isPlaying) {
+      djDeck.fxRack?.updateAutoPlayback(0, 0, false);
+      return;
+    }
     const a = djDeck.activeDeck.audio;
     const dur = a.duration || djState.lastServerState?.current?.duration_sec || 0;
     const cur = a.currentTime || 0;

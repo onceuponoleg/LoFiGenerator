@@ -77,6 +77,29 @@ def _normalize_active_loudness(
 SOFT_STYLES = {"sleepy_halftime", "minimal_study"}
 SOFT_MOODS = {"forest", "dawn", "dreamy", "summer", "autumn"}
 FELT_FAVORITE_MOODS = {"rainy", "autumn", "dawn", "forest", "dreamy"}
+CHIP_FRIENDLY_MOODS = {"cyber", "tokyo"}
+
+
+def _resolve_use_chip(sound_pack: str, mood: str, rng: np.random.Generator) -> bool:
+    if sound_pack == "chiptune":
+        return True
+    if sound_pack == "auto" and mood in CHIP_FRIENDLY_MOODS:
+        return bool(rng.random() < 0.55)
+    return False
+
+
+def _filter_pack_pool(
+    packs: list[tuple[str, dict[int, np.ndarray]]],
+    use_chip: bool,
+) -> list[tuple[str, dict[int, np.ndarray]]]:
+    if not packs:
+        return []
+    if use_chip:
+        chips = [p for p in packs if p[0].split("/")[-1].startswith("chip_")]
+        return chips if chips else packs
+    organics = [p for p in packs if not p[0].split("/")[-1].startswith("chip_")]
+    return organics if organics else packs
+
 
 # Кэш загруженных нот в памяти (чтобы не читать диск на каждой генерации)
 _INST_CACHE: dict[tuple[str, str], tuple[float, dict[int, np.ndarray]]] = {}
@@ -398,6 +421,7 @@ def _load_custom_drums(
     sr: int,
     rng: np.random.Generator,
     prefer_soft: bool = False,
+    use_chip: bool = False,
 ) -> tuple[dict[str, np.ndarray], list[str]]:
     loaded: dict[str, np.ndarray] = {}
     used_names: list[str] = []
@@ -409,6 +433,14 @@ def _load_custom_drums(
         wavs = sorted(folder.glob("*.wav"))
         if not wavs:
             continue
+        if use_chip:
+            chip_wavs = [p for p in wavs if p.name.startswith("chip_")]
+            if chip_wavs:
+                wavs = chip_wavs
+        else:
+            org_wavs = [p for p in wavs if not p.name.startswith("chip_")]
+            if org_wavs:
+                wavs = org_wavs
 
         candidates: list[tuple[float, Path, np.ndarray]] = []
         for path in wavs:
@@ -537,6 +569,13 @@ def render(comp: Composition, bp: Blueprint) -> RenderedStems:
     all_guitars = _load_instrument_packs("guitar", SR)
     all_basses = _load_instrument_packs("bass", SR)
 
+    use_chip = _resolve_use_chip(getattr(bp, "sound_pack", "organic"), bp.mood, rng)
+
+    all_felt = _filter_pack_pool(_load_instrument_packs("felt_piano", SR), use_chip)
+    all_rhodes = _filter_pack_pool(_load_instrument_packs("rhodes", SR), use_chip)
+    all_guitars = _filter_pack_pool(_load_instrument_packs("guitar", SR), use_chip)
+    all_basses = _filter_pack_pool(_load_instrument_packs("bass", SR), use_chip)
+
     # Полный пул для гармонии: Felt Piano + Rhodes + Гитары
     harmony_pool = all_felt + all_rhodes + all_guitars
     harmony_by_id = dict(harmony_pool)
@@ -655,7 +694,7 @@ def render(comp: Composition, bp: Blueprint) -> RenderedStems:
     prefer_soft = (drum_style in SOFT_STYLES) or (bp.mood in SOFT_MOODS)
 
     kit = _build_synth_drums(SR, rng)
-    custom_kit, custom_used = _load_custom_drums(SR, rng, prefer_soft=prefer_soft)
+    custom_kit, custom_used = _load_custom_drums(SR, rng, prefer_soft=prefer_soft, use_chip=use_chip)
     kit.update(custom_kit)
 
     kick_times: list[float] = []

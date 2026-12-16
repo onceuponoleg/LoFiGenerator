@@ -4,6 +4,7 @@ import math
 from typing import Literal
 from pydantic import BaseModel, Field
 
+SoundPackType = Literal["organic", "auto", "chiptune"]
 
 MoodType = Literal[
     "rainy",
@@ -79,6 +80,7 @@ class Blueprint(BaseModel):
     curves: Curves = Field(default_factory=Curves)
     markers: list[Marker] = Field(default_factory=list)
     vox_mode: VoxMode = "auto"
+    sound_pack: SoundPackType = "organic"
 
 
 def eval_curve(points: list[CurvePoint], t: float, default: float = 0.5) -> float:

@@ -182,6 +182,7 @@ function collectBlueprint() {
   const rawDur = Number(document.getElementById("duration")?.value);
   const rawBpm = Number(document.getElementById("bpm")?.value);
   const rawSeed = Number(document.getElementById("seed")?.value);
+  
 
   const duration_sec = Number.isFinite(rawDur) && rawDur >= 60 ? Math.min(600, Math.round(rawDur)) : 180;
   const bpm = Number.isFinite(rawBpm) && rawBpm >= 60 ? Math.min(92, Math.round(rawBpm)) : 74;
@@ -202,6 +203,7 @@ function collectBlueprint() {
     mix: collectMix(),
     curves: state.curves,
     markers: state.markers,
+    sound_pack: document.getElementById("soundPack")?.value || "organic",
   };
 }
 
@@ -244,6 +246,11 @@ function clampMarkerT(t, ignoreIdx = -1) {
 }
 
 // ==================== МНОГОДОРОЖЕЧНЫЙ ПЛЕЕР (WEB AUDIO + BLOB) ====================
+const studioFxRack = window.LoFiFXRack ? new window.LoFiFXRack({ scope: "studio" }) : null;
+window.studioFxRack = studioFxRack;
+if (studioFxRack) {
+  studioFxRack.mountUI(document.getElementById("studioFxRack"));
+}
 
 const mixerEngine = {
   ctx: null,
@@ -270,7 +277,13 @@ const mixerEngine = {
 
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.masterMuted ? 0 : this.masterVolume;
-    comp.connect(this.masterGain);
+    if (studioFxRack) {
+      const { input, output } = studioFxRack.attachAudio(this.ctx);
+      comp.connect(input);
+      output.connect(this.masterGain);
+    } else {
+      comp.connect(this.masterGain);
+    }
     this.masterGain.connect(this.ctx.destination);
 
     for (const name of STEM_NAMES) {
@@ -1171,6 +1184,8 @@ document.getElementById("importJsonInput")?.addEventListener("change", async (e)
 window.applyBlueprintToStudio = function (bp) {
   if (!bp) return;
 
+  if (studioFxRack && bp.bpm) studioFxRack.setBpm(bp.bpm);
+
   const setControl = (id, val, suffix = "") => {
     const el = document.getElementById(id);
     if (!el || val === undefined || val === null) return;
@@ -1199,6 +1214,9 @@ window.applyBlueprintToStudio = function (bp) {
   };
 
   setControl("mood", bp.mood);
+  setControl("soundPack", bp.sound_pack);
+  refreshHarmonyInstrumentOptions(bp.harmony_instrument || "auto");
+  setControl("harmonyInstrument", bp.harmony_instrument);
   setControl("bpm", bp.bpm, " BPM");
   setControl("seed", bp.seed);
   setControl("duration", bp.duration_sec, "с");
@@ -1242,23 +1260,65 @@ window.applyBlueprintToStudio = function (bp) {
 
 // ==================== ПОДГРУЗКА ПАКОВ И ЦИКЛ АНИМАЦИИ ====================
 
+let allInstrumentPacks = [];
+
+function refreshHarmonyInstrumentOptions(preferredValue = null) {
+  const sel = document.getElementById("harmonyInstrument");
+  if (!sel) return;
+  const packMode = document.getElementById("soundPack")?.value || "organic";
+  const targetVal = preferredValue !== null ? String(preferredValue) : sel.value;
+
+  sel.innerHTML = "";
+
+  const autoOpt = document.createElement("option");
+  autoOpt.value = "auto";
+  autoOpt.textContent =
+    packMode === "chiptune"
+      ? "Авто (все 8-Bit паки)"
+      : packMode === "auto"
+      ? "Авто (все паки)"
+      : "Авто (органические паки)";
+  sel.appendChild(autoOpt);
+
+  if (packMode !== "chiptune") {
+    const synthOpt = document.createElement("option");
+    synthOpt.value = "synth";
+    synthOpt.textContent = "Встроенный тёплый синт";
+    sel.appendChild(synthOpt);
+  }
+
+  const filtered = allInstrumentPacks.filter((p) => {
+    const isChip = p.id.split("/").pop().startsWith("chip_");
+    if (packMode === "chiptune") return isChip;
+    if (packMode === "organic") return !isChip;
+    return true;
+  });
+
+  for (const p of filtered) {
+    const isChip = p.id.split("/").pop().startsWith("chip_");
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = `${isChip ? "[8-bit] " : ""}${p.id} (${p.notes} нот)`;
+    sel.appendChild(opt);
+  }
+
+  const exists = Array.from(sel.options).some((o) => o.value === targetVal);
+  sel.value = exists ? targetVal : "auto";
+}
+
 async function loadAvailableInstruments() {
   try {
     const res = await fetch("/api/assets");
     if (!res.ok) return;
     const data = await res.json();
-    const sel = document.getElementById("harmonyInstrument");
-    if (!sel) return;
-    const packs = (data.assets?.instruments || []).filter((p) => p.category !== "bass");
-    for (const p of packs) {
-      if (Array.from(sel.options).some((o) => o.value === p.id)) continue;
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = `${p.id} (${p.notes} нот)`;
-      sel.appendChild(opt);
-    }
+    allInstrumentPacks = (data.assets?.instruments || []).filter((p) => p.category !== "bass");
+    refreshHarmonyInstrumentOptions();
   } catch (_) {}
 }
+
+document.getElementById("soundPack")?.addEventListener("change", () => {
+  refreshHarmonyInstrumentOptions();
+});
 
 function animLoop() {
   if (mixerEngine.playing) {
@@ -1277,3 +1337,9 @@ applyPreset("arc");
 loadAvailableInstruments();
 resizeCanvas();
 requestAnimationFrame(animLoop);
+
+const studioBpmEl = document.getElementById("bpm");
+if (studioBpmEl && studioFxRack) {
+  studioFxRack.setBpm(parseFloat(studioBpmEl.value));
+  studioBpmEl.addEventListener("change", () => studioFxRack.setBpm(parseFloat(studioBpmEl.value)));
+}

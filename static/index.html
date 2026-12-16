@@ -94,7 +94,8 @@
           <span id="djSaveNotice" class="save-notice"></span>
         </div>
       </section>
-
+      <!-- Live FX Rack (DJ) -->
+      <section class="card fx-rack-card" id="djFxRack"></section>
       <!-- Настройки потока DJ (в том же стиле .controls-grid) -->
       <section class="card dj-controls-section">
         <div class="controls-grid flat">
@@ -116,7 +117,14 @@
               <option value="vintage">Dusty Vinyl (Винил / Соул)</option>
             </select>
           </div>
-
+          <div class="ctrl">
+            <label for="djSoundPack">Набор семлов</label>
+            <select id="djSoundPack">
+              <option value="organic" selected>Pack: Органика</option>
+              <option value="auto">Pack: Авто (+8-bit)</option>
+              <option value="chiptune">Pack: 8-Bit Retro</option>
+            </select>
+          </div>
           <div class="ctrl">
             <label for="djEnergy">Плотность / Энергия</label>
             <select id="djEnergy">
@@ -290,6 +298,14 @@
           </select>
         </div>
         <div class="ctrl">
+        <label>Набор звуков (Pack)</label>
+        <select id="soundPack">
+          <option value="organic" selected>Органика (Lo-Fi)</option>
+          <option value="auto">Авто (+8-bit в Cyber / Tokyo)</option>
+          <option value="chiptune">8-Bit / Retro (Chiptune)</option>
+        </select>
+      </div>
+        <div class="ctrl">
           <label>Плёнка (Wow/Sat): <strong id="valTape">40%</strong></label>
           <input type="range" id="tapeAge" min="0" max="1" step="0.05" value="0.40" />
         </div>
@@ -351,7 +367,8 @@
             </div>
           </details>
         </div>
-
+        <!-- Live FX Rack (только в Ручном режиме Студии) -->
+        <div class="card fx-rack-card manual-only" id="studioFxRack"></div>
         <!-- 4. Микшер дорожек (ПОСЛЕ рендера и плеера) -->
         <div class="card mixer-card">
           <div class="mixer-head">
@@ -436,6 +453,7 @@
       </section>
     </section>
   </div>
+  <script src="fx_rack.js"></script>
   <script src="app.js"></script>
   <script src="visuals.js"></script>
   <script src="dj.js"></script>
