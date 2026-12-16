@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 

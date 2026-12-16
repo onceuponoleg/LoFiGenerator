@@ -1,0 +1,31 @@
+/* ==================== АДАПТИВ (ТЕЛЕФОН / RASPBERRY PI) ==================== */
+@media (max-width: 720px) {
+  .app {
+    padding: 12px 12px 28px;
+  }
+  .topbar {
+    justify-content: center;
+  }
+  .dj-canvas-wrap {
+    height: 195px;
+  }
+  .volume-group {
+    border-left: none;
+    padding-left: 0;
+    width: 100%;
+  }
+  .vol-slider {
+    flex: 1;
+    width: auto;
+  }
+  .transport-group,
+  .buttons,
+  .dl-group {
+    width: 100%;
+  }
+  .transport-group .btn,
+  .buttons .btn,
+  .dl-group .btn {
+    flex: 1;
+  }
+}

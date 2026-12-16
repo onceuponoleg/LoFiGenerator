@@ -1,0 +1,124 @@
+/* ==================== РЕЖИМ DJ ==================== */
+.dj-stage-card {
+  overflow: hidden;
+}
+
+.dj-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 255px;
+  background: linear-gradient(135deg, var(--stage-bg-1), var(--stage-bg-2));
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+
+#djVisualCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dj-stage-overlay {
+  position: absolute;
+  inset: 0;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.dj-stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status-pill,
+.queue-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  background: var(--stage-overlay);
+  color: var(--text-strong);
+}
+
+.status-pill.live {
+  background: var(--live-bg);
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.queue-pill {
+  color: var(--muted);
+}
+
+.dj-stage-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.dj-title-group {
+  background: var(--stage-overlay);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 14px;
+  max-width: 100%;
+}
+
+.dj-title-group h2 {
+  margin: 0 0 3px;
+  font-size: 19px;
+  color: var(--text-strong);
+}
+
+.dj-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dj-footer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-elev);
+}
+
+.dj-footer-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-notice {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--live);
+}
+
+.dj-controls-section {
+  overflow: hidden;
+}
+
+.section-divider-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-elev);
+}

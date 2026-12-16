@@ -1,0 +1,89 @@
+/* ==================== ТЕМЫ (DARK / LIGHT) ==================== */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1016;
+  --panel: #161922;
+  --panel-elev: #1d212e;
+  --surface: #11141c;
+  --border: #272c3c;
+  --border-hover: #3c445c;
+  --text: #e6e9f2;
+  --text-strong: #ffffff;
+  --muted: #8b94aa;
+
+  --accent: #f59e0b;
+  --accent-text: #111318;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --live: #10b981;
+  --live-bg: rgba(16, 185, 129, 0.16);
+  --danger: #fb7185;
+  --danger-bg: rgba(251, 113, 133, 0.18);
+
+  --canvas-bg: #11141c;
+  --canvas-grid: #222738;
+  --canvas-text: #7e879e;
+  --canvas-wave: rgba(255, 255, 255, 0.08);
+  --canvas-cursor: #ffffff;
+
+  --stage-bg-1: #161a26;
+  --stage-bg-2: #0f121a;
+  --stage-overlay: rgba(14, 16, 22, 0.62);
+
+  --drums: #f59e0b;
+  --bass: #34d399;
+  --harmony: #14b8a6;
+  --melody: #a78bfa;
+  --depth: #38bdf8;
+  --texture: #cbd5e1;
+  --vox: #f472b6;
+  --peak: #fb7185;
+  --breath: #60a5fa;
+  --shift: #34d399;
+
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f1ec;
+  --panel: #ffffff;
+  --panel-elev: #f7f6f2;
+  --surface: #efede7;
+  --border: #dddad1;
+  --border-hover: #c5c0b4;
+  --text: #222633;
+  --text-strong: #11141d;
+  --muted: #666e82;
+
+  --accent: #d97706;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(217, 119, 6, 0.12);
+  --live: #059669;
+  --live-bg: rgba(5, 150, 105, 0.12);
+  --danger: #e11d48;
+  --danger-bg: rgba(225, 29, 72, 0.12);
+
+  --canvas-bg: #faf9f6;
+  --canvas-grid: #e5e2d9;
+  --canvas-text: #6a7286;
+  --canvas-wave: rgba(24, 28, 40, 0.09);
+  --canvas-cursor: #11141d;
+
+  --stage-bg-1: #ece8de;
+  --stage-bg-2: #e1ddd1;
+  --stage-overlay: rgba(255, 255, 255, 0.72);
+
+  --drums: #d97706;
+  --bass: #059669;
+  --harmony: #0d9488;
+  --melody: #7c3aed;
+  --depth: #0284c7;
+  --texture: #64748b;
+  --vox: #db2777;
+  --peak: #e11d48;
+  --breath: #2563eb;
+  --shift: #059669;
+
+  --shadow: 0 4px 18px rgba(30, 34, 48, 0.06);
+}

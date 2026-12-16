@@ -1,20 +1,29 @@
 # Python & venv
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
 
-# Аудио-ассеты и сырые семплы (генерируются локально через tools/gen_synth_assets.py или tools/prep_assets.py)
+# Локальные аудио-ассеты и сырые семплы (собираются скриптами tools/)
 raw_samples/
 assets/
 assets_demo/
 assets_real/
 
-# Выходные треки, стемы и кэш DJ
+# Выходные рендеры, стемы и кэш DJ
 output/
 *.wav
 *.mp3
 *.flac
 *.ogg
+
+# Сборка установщика и артефакты PyInstaller / Inno Setup
+build/
+dist/
+release/
+*.log
 
 # ОС и IDE
 .DS_Store

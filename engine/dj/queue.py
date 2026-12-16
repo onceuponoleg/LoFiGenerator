@@ -1,204 +1,23 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
 import json
-from pathlib import Path
 import random
 import shutil
 import threading
 import time
-from typing import Any, Literal
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
-from pydantic import BaseModel, Field
 import soundfile as sf
 
-from .composer import compose
-from .fx_chain import render_balanced_master
-from .renderer import inspect_assets, render
-from .schema import AmbienceType, Blueprint, SoundPackType, VoxMode
-
-from . import sys_voice
-
-DJMoodType = Literal[
-    "drift",
-    "rainy",
-    "warm",
-    "night",
-    "dreamy",
-    "coffee",
-    "forest",
-    "tokyo",
-    "summer",
-    "autumn",
-    "cyber",
-    "dawn",
-    "vintage",
-]
-EnergyPreset = Literal["chill", "balanced", "groove"]
-
-# Кольцо плавного дрейфа настроений для режима "Auto Drift"
-DRIFT_RING: list[str] = [
-    "rainy", "coffee", "warm", "summer", "autumn",
-    "night", "tokyo", "cyber", "dreamy", "dawn", "forest", "vintage",
-]
-
-# Естественные диапазоны BPM и свинга для каждого настроения
-MOOD_PROFILES: dict[str, dict[str, Any]] = {
-    "rainy":   {"bpm": (68, 76), "swing": 0.56},
-    "warm":    {"bpm": (70, 78), "swing": 0.54},
-    "night":   {"bpm": (70, 78), "swing": 0.58},
-    "dreamy":  {"bpm": (66, 74), "swing": 0.50},
-    "coffee":  {"bpm": (72, 80), "swing": 0.60},
-    "forest":  {"bpm": (68, 75), "swing": 0.48},
-    "tokyo":   {"bpm": (74, 82), "swing": 0.56},
-    "summer":  {"bpm": (74, 82), "swing": 0.54},
-    "autumn":  {"bpm": (68, 76), "swing": 0.55},
-    "cyber":   {"bpm": (74, 83), "swing": 0.52},
-    "dawn":    {"bpm": (66, 73), "swing": 0.48},
-    "vintage": {"bpm": (75, 84), "swing": 0.64},
-}
-
-
-class DJSettings(BaseModel):
-    mood: DJMoodType = "rainy"
-    energy: EnergyPreset = "balanced"
-    duration_min_sec: int = Field(105, ge=60, le=360)
-    duration_max_sec: int = Field(215, ge=90, le=420)
-    tape_age: float = Field(0.42, ge=0.0, le=1.0)
-    ambience: AmbienceType = "auto"
-    sound_pack: SoundPackType = "organic"
-    vox_mode: VoxMode = "auto"
-    crossfade_sec: float = Field(6.5, ge=2.0, le=12.0)
-
-
-class DJSettingsRequest(DJSettings):
-    immediate: bool = False
-
-
-@dataclass
-class DJTrack:
-    track_id: str
-    epoch: int
-    wav_path: Path
-    passport_path: Path
-    duration_sec: float
-    render_time_sec: float
-    blueprint: Blueprint
-    passport: dict[str, Any]
-    created_at: str
-
-
-def _detect_curve_schema() -> tuple[str, str, str]:
-    """Определяет имя первой кривой (drums/beat) и имена координат точек (t/v или x/y)."""
-    sample_bp = Blueprint()
-    curve_fields = list(sample_bp.curves.model_fields.keys())
-    drums_key = "drums" if "drums" in curve_fields else (curve_fields[0] if curve_fields else "drums")
-
-    for field_name in curve_fields:
-        pts = getattr(sample_bp.curves, field_name, None)
-        if pts and len(pts) > 0:
-            d = pts[0].model_dump() if hasattr(pts[0], "model_dump") else dict(pts[0])
-            keys = list(d.keys())
-            if len(keys) >= 2:
-                return drums_key, keys[0], keys[1]
-    return drums_key, "t", "v"
-
-
-_CURVE_DRUMS_KEY, _CURVE_X_KEY, _CURVE_Y_KEY = _detect_curve_schema()
-
-
-DJ_ARC_NAMES: list[str] = [
-    "classic_arc",     # Классическая арка: плавный вход -> пик в середине -> выдох -> второй заход
-    "double_wave",     # Две равные волны с мягкой ямой по центру
-    "slow_burn",       # Долгий атмосферный разгон и кульминация в последней трети
-    "early_groove",    # Быстрый вход в кач, затем постепенное растворение в dreamy-финал
-    "hypnotic_study",  # Ровный медитативный грув для фокуса с мягкой сменой краски
-    "deep_breath",     # Двойное дыхание: короткий первый грув, длинный воздушный брейк и тёплый финал
-]
-
-
-def _build_dj_arrangement(
-    energy: EnergyPreset,
-    rng: random.Random,
-    arc_name: str,
-) -> tuple[dict[str, list[dict[str, float]]], list[dict[str, Any]]]:
-    """Строит разнообразные DJ-кривые и маркеры с плавным интро/аутро под кроссфейд."""
-    k_d, k_x, k_y = _CURVE_DRUMS_KEY, _CURVE_X_KEY, _CURVE_Y_KEY
-
-    # Масштаб и смещение энергии под пресет chill / balanced / groove
-    e_scale = {"chill": 0.74, "balanced": 1.00, "groove": 1.18}[energy]
-    e_bias = {"chill": -0.04, "balanced": 0.0, "groove": 0.05}[energy]
-
-    def make_curve(raw: list[tuple[float, float]], jt: float = 0.032, jv: float = 0.065) -> list[dict[str, float]]:
-        out: list[dict[str, float]] = []
-        last_t = 0.0
-        n = len(raw)
-        for i, (t_base, v_base) in enumerate(raw):
-            if i == 0:
-                t = 0.0
-            elif i == n - 1:
-                t = 1.0
-            else:
-                t_raw = t_base + rng.uniform(-jt, jt)
-                t_hi = min(0.94, raw[i + 1][0] - 0.045) if i + 1 < n - 1 else 0.94
-                t = max(last_t + 0.045, min(t_hi, t_raw))
-            last_t = t
-            v = v_base * e_scale + e_bias + rng.uniform(-jv, jv)
-            v = max(0.05, min(0.95, v))
-            out.append({k_x: round(t, 3), k_y: round(v, 3)})
-        return out
-
-    def jt_m(t_val: float) -> float:
-        return round(max(0.12, min(0.88, t_val + rng.uniform(-0.03, 0.03))), 3)
-
-    if arc_name == "double_wave":
-        drums   = make_curve([(0.0, 0.14), (0.14, 0.66), (0.30, 0.74), (0.50, 0.24), (0.72, 0.76), (0.88, 0.48), (1.0, 0.10)])
-        harmony = make_curve([(0.0, 0.50), (0.20, 0.76), (0.50, 0.64), (0.76, 0.80), (1.0, 0.44)])
-        melody  = make_curve([(0.0, 0.08), (0.22, 0.58), (0.50, 0.18), (0.74, 0.66), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.34), (0.26, 0.62), (0.50, 0.34), (0.74, 0.68), (1.0, 0.28)])
-        markers = [{"t": jt_m(0.50), "type": "breath"}, {"t": jt_m(0.72), "type": "peak"}]
-    elif arc_name == "slow_burn":
-        drums   = make_curve([(0.0, 0.08), (0.20, 0.36), (0.44, 0.56), (0.70, 0.84), (0.88, 0.52), (1.0, 0.10)])
-        harmony = make_curve([(0.0, 0.46), (0.26, 0.66), (0.55, 0.76), (0.76, 0.86), (1.0, 0.44)])
-        melody  = make_curve([(0.0, 0.06), (0.32, 0.36), (0.68, 0.74), (0.86, 0.44), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.28), (0.30, 0.48), (0.68, 0.78), (0.88, 0.46), (1.0, 0.26)])
-        markers = [{"t": jt_m(0.45), "type": "shift"}, {"t": jt_m(0.70), "type": "peak"}]
-    elif arc_name == "early_groove":
-        drums   = make_curve([(0.0, 0.18), (0.10, 0.74), (0.38, 0.78), (0.58, 0.44), (0.78, 0.52), (1.0, 0.10)])
-        harmony = make_curve([(0.0, 0.56), (0.16, 0.82), (0.55, 0.72), (0.82, 0.64), (1.0, 0.42)])
-        melody  = make_curve([(0.0, 0.12), (0.18, 0.64), (0.42, 0.68), (0.66, 0.32), (0.84, 0.42), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.38), (0.18, 0.70), (0.58, 0.46), (0.82, 0.42), (1.0, 0.28)])
-        markers = [{"t": jt_m(0.36), "type": "peak"}, {"t": jt_m(0.60), "type": "breath"}]
-    elif arc_name == "hypnotic_study":
-        drums   = make_curve([(0.0, 0.12), (0.14, 0.56), (0.42, 0.60), (0.68, 0.58), (0.88, 0.48), (1.0, 0.10)])
-        harmony = make_curve([(0.0, 0.52), (0.18, 0.74), (0.52, 0.76), (0.84, 0.72), (1.0, 0.46)])
-        melody  = make_curve([(0.0, 0.08), (0.24, 0.46), (0.56, 0.52), (0.82, 0.42), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.34), (0.22, 0.54), (0.56, 0.58), (0.84, 0.50), (1.0, 0.30)])
-        markers = [{"t": jt_m(0.52), "type": "shift"}]
-    elif arc_name == "deep_breath":
-        drums   = make_curve([(0.0, 0.12), (0.14, 0.64), (0.34, 0.68), (0.54, 0.14), (0.74, 0.72), (0.90, 0.44), (1.0, 0.08)])
-        harmony = make_curve([(0.0, 0.48), (0.18, 0.74), (0.54, 0.56), (0.76, 0.80), (1.0, 0.42)])
-        melody  = make_curve([(0.0, 0.08), (0.24, 0.54), (0.54, 0.14), (0.76, 0.64), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.30), (0.24, 0.60), (0.54, 0.26), (0.76, 0.70), (1.0, 0.26)])
-        markers = [
-            {"t": jt_m(0.34), "type": "peak"},
-            {"t": jt_m(0.54), "type": "breath"},
-            {"t": jt_m(0.74), "type": "shift"},
-        ]
-    else:  # classic_arc
-        drums   = make_curve([(0.0, 0.14), (0.14, 0.62), (0.46, 0.76), (0.64, 0.22), (0.78, 0.70), (0.92, 0.44), (1.0, 0.10)])
-        harmony = make_curve([(0.0, 0.52), (0.18, 0.76), (0.50, 0.82), (0.82, 0.74), (1.0, 0.46)])
-        melody  = make_curve([(0.0, 0.08), (0.22, 0.52), (0.48, 0.68), (0.66, 0.20), (0.82, 0.58), (1.0, 0.08)])
-        depth   = make_curve([(0.0, 0.34), (0.20, 0.58), (0.48, 0.72), (0.66, 0.34), (0.82, 0.64), (1.0, 0.30)])
-        markers = [
-            {"t": jt_m(0.46), "type": "peak"},
-            {"t": jt_m(0.64), "type": "breath"},
-            {"t": jt_m(0.78), "type": "shift"},
-        ]
-
-    markers.sort(key=lambda m: m["t"])
-    return {k_d: drums, "harmony": harmony, "melody": melody, "depth": depth}, markers
+from .. import sys_voice
+from ..composer import compose
+from ..fx import render_balanced_master
+from ..renderer import inspect_assets, render
+from ..schema import Blueprint
+from .arrangements import DJ_ARC_NAMES, _build_dj_arrangement
+from .models import DRIFT_RING, MOOD_PROFILES, DJSettings, DJSettingsRequest, DJTrack
 
 
 class DJEngine:

@@ -4,13 +4,14 @@ import argparse
 import asyncio
 import glob
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
+
 import numpy as np
-from scipy import signal
 import soundfile as sf
+from scipy import signal
 
 SR = 44100
 

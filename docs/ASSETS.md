@@ -1,52 +1,58 @@
-# Подготовка звуковых ассетов (LoFi Forge)
+# Звуковые ассеты LoFi Forge
 
-Репозиторий не хранит тяжёлые и лицензионно-ограниченные WAV-файлы. Есть два способа наполнить движок звуками: полностью автономный синтез (работает сразу после клонирования) или подключение своих живых семплов.
+Репозиторий не хранит бинарные WAV/MP3 файлы. Движок автоматически подхватывает всё, что лежит в папке `assets/`, и одинаково хорошо работает как с встроенным синтезатором **DSP v2**, так и с вашими живыми записями.
 
-## Вариант А — Полный автономный синтез (рекомендуется для быстрого старта)
+---
 
-Скрипт `tools/gen_synth_assets.py` за ~10–15 секунд генерирует полную библиотеку под все 12 настроений:
-* **Ударные:** 22 one-shot семпла (`kick`, `snare`, `hat`, `perc`) от мягких джазовых щёток до пыльного бум-бэпа.
-* **Инструменты:** 11 мультисемпловых паков (`felt_piano`, `rhodes`, `guitar`, `bass` — по 2–3 разнохарактерных пака в каждой категории).
-* **Атмосферы:** 16 бесшовных стерео-лупов (по 2 сцены на `rain`, `cafe`, `forest`, `city`, `sea`, `fire`, `wind`, `vinyl`).
-* **Фоли-детали:** 26 коротких one-shot событий (кассетная дека, игла винила, кружки, страницы, гром, японский сигнал станции, сова, колокольчик ветра).
-* **Lo-Fi Vox:** 20 коротких винтажных кино-фраз (EN / JA / FR) через `edge-tts` с радио-фильтром.
+## Вариант А — Автономный синтез DSP v2 (рекомендуется для быстрого старта)
 
-Базовый запуск (заполнит только пустые папки, не трогая ваши живые семплы):
+Скрипт `tools/gen_synth_assets.py` (пакет `tools/synth/`) полностью локально, без нейросетей и сторонних лицензий, синтезирует **542 откалиброванных WAV-файла** (44.1 кГц, 16-bit Stereo) за ~20 секунд:
 
-```bash
-python tools/gen_synth_assets.py
-```
+* **Ударные (`assets/drums/` — 56 шт.):** 40 органических/lo-fi ударов (модальный синтез мембран Бесселя, снейр с полотенцем, бронзовые хэты, щелчки пальцев) + **16 ретро-ударных** с префиксом `chip_` (NES/GameBoy/SNES).
+* **Инструменты (`assets/instruments/` — 22 пака, 432 ноты, шаг 2 полутона):**
+  * `felt_piano/`: `felt_intimate`, `upright_muted`, `upright_dusty`, `grand_soft_room`, `tape_piano_lofi`, `chip_snes_piano`
+  * `rhodes/`: `rhodes_mk1_warm`, `rhodes_muted_pillow`, `wurlitzer_200a`, `wurlitzer_muted`, `dream_celesta_ep`, `chip_lofi_ep`
+  * `guitar/`: `nylon_finger`, `nylon_muted`, `jazz_hollowbody`, `jazz_palm_muted`, `kalimba_vibe`, `chip_arp_pluck`
+  * `bass/`: `upright_wood`, `pbass_foam_muted`, `jazz_flatwound`, `chip_triangle_sub`
+* **Фоновые сцены (`assets/ambience/` — 24 бесшовных 16с лупа):** по 3 варианта на `rain`, `cafe`, `forest`, `city`, `sea`, `wind`, `fire`, `vinyl`.
+* **Фоли (`assets/foley/` — 30 one-shot деталей):** кассетные щелчки, игла винила, кружки, далёкий гром, треск углей, птицы, поезд.
 
-Полезные флаги:
+### Команды генерации
 
-```bash
-# Полная пересборка всей синтетической библиотеки с нуля
+```powershell
+# Полная автономная база без интернета (542 файла)
+python tools/gen_synth_assets.py --force --no-vox
+
+# То же самое + 20 винтажных голосовых фраз EN/JA/FR (нужен pip install edge-tts)
 python tools/gen_synth_assets.py --force
 
-# Собрать только выбранные группы (drums, instruments, ambience, foley, vox)
-python tools/gen_synth_assets.py --only instruments,foley --force
+# Пересобрать только одну группу (drums / instruments / ambience / foley / vox)
+python tools/gen_synth_assets.py --only drums --force
 
-# Сборка без интернета / без edge-tts (пропустить генерацию vox)
-python tools/gen_synth_assets.py --no-tts
-
-# Сборка в отдельную папку для теста
-python tools/gen_synth_assets.py --out assets_synth --force
+# Опциональные системные радио-уведомления для режима DJ (assets/sys_voice/)
+python tools/gen_sys_voice.py --lang en
 ```
 
-## Вариант Б — Живые студийные семплы (опционально)
+> **Правило префикса `chip_`:** любые папки инструментов и файлы ударных, чьё имя начинается на `chip_`, автоматически изолируются от режима **Органика (Lo-Fi)** и включаются только в режимах **8-Bit / Retro** или **Авто (+8-bit в Cyber / Tokyo)**.
 
-Положите скачанные CC0 / Decent Sampler / SFZ исходники в `raw_samples/` и прогоните `tools/prep_assets.py`:
+---
 
-| Группа | Куда класть исходники | Команда сборки | Где брать легально |
+## Вариант Б — Живые студийные семплы (`tools/prep_assets.py`)
+
+Если вы хотите заменить часть или всю базу на реальные записи, сложите исходники (WAV, FLAC, OGG, AIFF, MP3, M4A) в `raw_samples/` и прогоните конвейер подготовки `tools/prep_assets.py` (пакет `tools/prep/`).
+
+| Группа | Куда класть исходники | Команда сборки | Где брать легально (безопасно для YouTube) |
 | :--- | :--- | :--- | :--- |
-| Ударные | `raw_samples/drums/{kick,snare,hat,perc}/` | `python tools/prep_assets.py drums --clear` | Freesound (CC0) |
-| Инструменты | `raw_samples/instruments/{felt_piano,rhodes,guitar,bass}/<имя_пака>/` | `python tools/prep_assets.py instruments --clear` | Pianobook (Decent Sampler), FreePats (SFZ) |
-| Фоны (лупы) | `raw_samples/ambience/{rain,cafe,forest,city,sea,fire,wind,vinyl}/` | `python tools/prep_assets.py ambience --clear` | Freesound (CC0), 20–180 сек |
-| Детали (фоли) | `raw_samples/foley/{cassette,vinyl,cafe,rain,city,fire,forest,sea}/` | `python tools/prep_assets.py foley --clear` | Freesound (CC0), короткие звуки до 5 сек |
-| Lo-Fi голос | `raw_samples/vox/` (или авто-генерация) | `python tools/prep_assets.py vox --clear` | `edge-tts` или свои записи |
+| **Ударные** | `raw_samples/drums/{kick,snare,hat,perc}/` | `python tools/prep_assets.py drums --clear` | [Freesound.org](https://freesound.org) — фильтр **License: CC0** |
+| **Инструменты** | `raw_samples/instruments/{felt_piano,rhodes,guitar,bass}/<имя_пака>/` | `python tools/prep_assets.py instruments --clear` | [Pianobook](https://www.pianobook.co.uk) (формат *Decent Sampler* — открытая папка WAV), [FreePats](https://freepats.zenvoid.org) (архивы *SFZ*) |
+| **Фоновые лупы** | `raw_samples/ambience/{rain,cafe,forest,city,sea,fire,wind,vinyl}/` | `python tools/prep_assets.py ambience --clear` | Freesound (**CC0**) или запись на диктофон (20–180 сек) |
+| **Фоли-детали** | `raw_samples/foley/{cassette,vinyl,cafe,rain,city,fire,forest,sea}/` | `python tools/prep_assets.py foley --clear` | Freesound (**CC0**, фильтр длительности **0–5 сек**) |
+| **Lo-Fi голос** | `raw_samples/vox/{night,tokyo,cozy,dreamy}/` | `python tools/prep_assets.py vox --clear` | Свои записи (с `--no-tts`) или `edge-tts` |
 
-После генерации или сборки просто запускайте сервер:
+### Что делает `prep_assets.py` автоматически
+* Режет длинные записи ударных на отдельные one-shot удары и выравнивает громкость.
+* У инструментов распознаёт высоту нот (по имени файла или встроенным YIN-тюнером), калибрует октаву, отсеивает шумы педалей и оставляет равномерный мультисемпл с шагом 2 полутона.
+* У фонов выбирает самый ровный участок без всплесков и склеивает бесшовный стерео-луп с равноэнергетическим кроссфейдом.
 
-```bash
-uvicorn app:app --host 127.0.0.1 --port 8000
-```
+### Важно по лицензиям при публикации
+Не добавляйте скачанные чужие библиотеки (особенно с Pianobook) в публичный Git-репозиторий — их лицензия разрешает использовать звук в ваших треках, но запрещает распространять исходные WAV. Папки `raw_samples/` и `assets/` уже закрыты в `.gitignore`.

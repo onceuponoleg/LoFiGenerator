@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from pathlib import Path
 import shutil
 import subprocess
 import threading
+from pathlib import Path
 
-SYS_VOICE_DIR = Path("assets/sys_voice")
+from .paths import SYS_VOICE_DIR
 
 CUE_LABELS: dict[str, str] = {
     "boot_ready": "Система готова",
